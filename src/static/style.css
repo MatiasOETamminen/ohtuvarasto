@@ -1,0 +1,36 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #18332b;
+  background: #f3f6f4;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem; }
+header { margin-bottom: 2rem; }
+h1, h2, h3 { line-height: 1.2; }
+section { margin-bottom: 2rem; }
+.create-form, article {
+  background: white;
+  padding: 1.5rem;
+  border: 1px solid #cad8d1;
+  border-radius: 0.75rem;
+}
+.create-form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+label { display: flex; flex-direction: column; gap: 0.4rem; }
+.create-form label { flex: 1 1 180px; }
+input, button { font: inherit; padding: 0.65rem; border-radius: 0.35rem; }
+input { border: 1px solid #768d81; min-width: 0; width: 100%; }
+button { background: #205b44; color: white; border: 1px solid #205b44; cursor: pointer; }
+button:hover { background: #163f30; }
+:focus-visible { outline: 3px solid #267ac1; outline-offset: 3px; }
+.warehouses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1rem; }
+article h3 { margin-top: 0; overflow-wrap: anywhere; }
+dl div { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+dd { margin: 0; font-weight: 600; }
+.stock-form { margin-top: 1rem; }
+.stock-controls { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
+.notice { padding: 1rem; border-radius: 0.35rem; overflow-wrap: anywhere; }
+.success { background: #dcefe2; }
+.error { background: #ffe2df; color: #8a201a; }
+.hint { color: #4c6359; font-size: 0.9rem; }

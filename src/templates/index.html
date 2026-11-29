@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Warehouse inventory</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Warehouse inventory</h1>
+        <p>Create warehouses and manage their stock volumes.</p>
+      </header>
+
+      <div aria-live="polite">
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+          <p class="notice {{ category }}" role="status">{{ message }}</p>
+        {% endfor %}
+      </div>
+
+      <section aria-labelledby="create-heading">
+        <h2 id="create-heading">Create a warehouse</h2>
+        <form action="{{ url_for('web.create_warehouse') }}" method="post" class="create-form">
+          <label>Stored product
+            <input name="product_name" required value="{{ request.form.get('product_name', '') if request.endpoint == 'web.create_warehouse' else '' }}">
+          </label>
+          <label>Capacity
+            <input type="number" name="capacity" min="0" step="any" required value="{{ request.form.get('capacity', '') if request.endpoint == 'web.create_warehouse' else '' }}">
+          </label>
+          <label>Initial volume
+            <input type="number" name="volume" min="0" step="any" required value="{{ request.form.get('volume', '0') if request.endpoint == 'web.create_warehouse' else '0' }}">
+          </label>
+          <button type="submit">Create warehouse</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="warehouses-heading">
+        <h2 id="warehouses-heading">Warehouses</h2>
+        {% if not warehouses %}
+          <p>No warehouses yet. Create one above to get started.</p>
+        {% endif %}
+        <div class="warehouses">
+          {% for warehouse_id, warehouse in warehouses.items() %}
+            <article>
+              <h3>{{ warehouse.product_name }}</h3>
+              <dl>
+                <div><dt>Stock volume (saldo)</dt><dd>{{ '%g' | format(warehouse.stock.saldo) }}</dd></div>
+                <div><dt>Capacity</dt><dd>{{ '%g' | format(warehouse.stock.tilavuus) }}</dd></div>
+                <div><dt>Available space</dt><dd>{{ '%g' | format(warehouse.stock.paljonko_mahtuu()) }}</dd></div>
+              </dl>
+              {% for action in ('add', 'remove') %}
+                <form action="{{ url_for('web.update_warehouse', warehouse_id=warehouse_id, action=action) }}" method="post" class="stock-form">
+                  <label for="{{ action }}-{{ warehouse_id }}">{{ action | capitalize }} volume</label>
+                  <div class="stock-controls">
+                    <input id="{{ action }}-{{ warehouse_id }}" type="number" name="amount" min="0" step="any" required>
+                    <button type="submit">{{ action | capitalize }}</button>
+                  </div>
+                </form>
+              {% endfor %}
+            </article>
+          {% endfor %}
+        </div>
+        <p class="hint">Adding stock stops at capacity; removing stock stops at zero.</p>
+      </section>
+    </main>
+  </body>
+</html>
