@@ -1,13 +1,19 @@
 import unittest
 
-from app import create_app
+from app import app, warehouses
 
 
 class TestWarehouseWeb(unittest.TestCase):
     def setUp(self):
-        self.app = create_app({"TESTING": True, "SECRET_KEY": "test-key"})
+        self.app = app
+        self.app.config.update(TESTING=True)
         self.client = self.app.test_client()
-        self.warehouses = self.app.extensions["warehouses"]
+        self.warehouses = warehouses
+        self.warehouses.clear()
+
+    def tearDown(self):
+        self.warehouses.clear()
+        self.app.config.update(TESTING=False)
 
     def create_warehouse(self, name="Juice", capacity="100", volume="20.5"):
         return self.client.post("/warehouses", data={
@@ -30,8 +36,8 @@ class TestWarehouseWeb(unittest.TestCase):
         self.assertIn(b"100", response.data)
         self.assertIn(b"79.5", response.data)
         self.assertEqual(len(self.warehouses), 2)
-        self.assertEqual(self.warehouses[2].product_name, "Milk")
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 20.5)
+        self.assertEqual(self.warehouses[2]["product_name"], "Milk")
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 20.5)
 
     def test_creation_redirects_to_list(self):
         response = self.client.post("/warehouses", data={
@@ -44,15 +50,15 @@ class TestWarehouseWeb(unittest.TestCase):
         self.create_warehouse(" Juice ")
         self.create_warehouse("Juice")
         self.client.post("/warehouses/1/add", data={"amount": "5"})
-        self.assertEqual(self.warehouses[1].product_name, "Juice")
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 25.5)
-        self.assertAlmostEqual(self.warehouses[2].stock.saldo, 20.5)
+        self.assertEqual(self.warehouses[1]["product_name"], "Juice")
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 25.5)
+        self.assertAlmostEqual(self.warehouses[2]["stock"].saldo, 20.5)
 
     def test_zero_capacity_and_volume_are_allowed(self):
         response = self.create_warehouse(capacity="0", volume="0")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.warehouses[1].stock.saldo, 0)
-        self.assertEqual(self.warehouses[1].stock.tilavuus, 0)
+        self.assertEqual(self.warehouses[1]["stock"].saldo, 0)
+        self.assertEqual(self.warehouses[1]["stock"].tilavuus, 0)
 
     def test_invalid_creation_does_not_create_warehouse(self):
         cases = [
@@ -90,12 +96,12 @@ class TestWarehouseWeb(unittest.TestCase):
                                     data={"amount": "2.5"},
                                     follow_redirects=True)
         self.assertIn(b"Added 2.5 to Juice.", response.data)
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 23)
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 23)
         response = self.client.post("/warehouses/1/remove",
                                     data={"amount": "1.25"},
                                     follow_redirects=True)
         self.assertIn(b"Removed 1.25 from Juice.", response.data)
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 21.75)
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 21.75)
 
     def test_stock_updates_redirect(self):
         self.create_warehouse()
@@ -110,12 +116,12 @@ class TestWarehouseWeb(unittest.TestCase):
         response = self.client.post("/warehouses/1/add",
                                     data={"amount": "200"},
                                     follow_redirects=True)
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 100)
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 100)
         self.assertIn(b"Added 79.5", response.data)
         response = self.client.post("/warehouses/1/remove",
                                     data={"amount": "200"},
                                     follow_redirects=True)
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 0)
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 0)
         self.assertIn(b"Removed 100", response.data)
 
     def test_invalid_stock_changes_leave_stock_unchanged(self):
@@ -126,7 +132,7 @@ class TestWarehouseWeb(unittest.TestCase):
                     response = self.client.post(f"/warehouses/1/{action}",
                                                 data={"amount": amount})
                     self.assertEqual(response.status_code, 400)
-                    self.assertAlmostEqual(self.warehouses[1].stock.saldo, 20.5)
+                    self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 20.5)
             response = self.client.post(f"/warehouses/1/{action}", data={})
             self.assertEqual(response.status_code, 400)
 
@@ -136,37 +142,33 @@ class TestWarehouseWeb(unittest.TestCase):
             response = self.client.post(f"/warehouses/1/{action}",
                                         data={"amount": "0"})
             self.assertEqual(response.status_code, 303)
-            self.assertAlmostEqual(self.warehouses[1].stock.saldo, 20.5)
+            self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 20.5)
 
     def test_unknown_warehouse_and_action_return_not_found(self):
         self.create_warehouse()
         for path in ("/warehouses/99/add", "/warehouses/99/remove",
                      "/warehouses/1/delete"):
             self.assertEqual(self.client.post(path).status_code, 404)
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 20.5)
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 20.5)
 
     def test_get_requests_cannot_mutate_stock(self):
         self.create_warehouse()
         for path in ("/warehouses", "/warehouses/1/add",
                      "/warehouses/1/remove"):
             self.assertEqual(self.client.get(path).status_code, 405)
-        self.assertAlmostEqual(self.warehouses[1].stock.saldo, 20.5)
+        self.assertAlmostEqual(self.warehouses[1]["stock"].saldo, 20.5)
 
     def test_product_names_are_html_escaped(self):
         response = self.create_warehouse("<script>alert(1)</script>")
         self.assertNotIn(b"<script>", response.data)
         self.assertIn(b"&lt;script&gt;", response.data)
 
-    def test_app_instances_do_not_share_warehouses(self):
+    def test_visitors_share_warehouses(self):
         self.create_warehouse()
-        other_app = create_app({"TESTING": True})
-        self.assertEqual(other_app.extensions["warehouses"], {})
-        self.assertIn(b"No warehouses yet", other_app.test_client().get("/").data)
-
-    def test_default_app_configuration(self):
-        app = create_app()
-        self.assertTrue(app.config["SECRET_KEY"])
-        self.assertEqual(app.test_client().get("/").status_code, 200)
+        other_client = self.app.test_client()
+        self.assertIn(b"Juice", other_client.get("/").data)
+        other_client.post("/warehouses/1/add", data={"amount": "5"})
+        self.assertIn(b"25.5", self.client.get("/").data)
 
     def test_static_stylesheet_is_served(self):
         response = self.client.get("/static/style.css")

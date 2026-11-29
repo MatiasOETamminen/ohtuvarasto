@@ -21,15 +21,15 @@
 
       <section aria-labelledby="create-heading">
         <h2 id="create-heading">Create a warehouse</h2>
-        <form action="{{ url_for('web.create_warehouse') }}" method="post" class="create-form">
+        <form action="{{ url_for('create_warehouse') }}" method="post" class="create-form">
           <label>Stored product
-            <input name="product_name" required value="{{ request.form.get('product_name', '') if request.endpoint == 'web.create_warehouse' else '' }}">
+            <input name="product_name" required value="{{ request.form.get('product_name', '') if request.endpoint == 'create_warehouse' else '' }}">
           </label>
           <label>Capacity
-            <input type="number" name="capacity" min="0" step="any" required value="{{ request.form.get('capacity', '') if request.endpoint == 'web.create_warehouse' else '' }}">
+            <input type="number" name="capacity" min="0" step="any" required value="{{ request.form.get('capacity', '') if request.endpoint == 'create_warehouse' else '' }}">
           </label>
           <label>Initial volume
-            <input type="number" name="volume" min="0" step="any" required value="{{ request.form.get('volume', '0') if request.endpoint == 'web.create_warehouse' else '0' }}">
+            <input type="number" name="volume" min="0" step="any" required value="{{ request.form.get('volume', '0') if request.endpoint == 'create_warehouse' else '0' }}">
           </label>
           <button type="submit">Create warehouse</button>
         </form>
@@ -50,7 +50,7 @@
                 <div><dt>Available space</dt><dd>{{ '%g' | format(warehouse.stock.paljonko_mahtuu()) }}</dd></div>
               </dl>
               {% for action in ('add', 'remove') %}
-                <form action="{{ url_for('web.update_warehouse', warehouse_id=warehouse_id, action=action) }}" method="post" class="stock-form">
+                <form action="{{ url_for('update_warehouse', warehouse_id=warehouse_id, action=action) }}" method="post" class="stock-form">
                   <label for="{{ action }}-{{ warehouse_id }}">{{ action | capitalize }} volume</label>
                   <div class="stock-controls">
                     <input id="{{ action }}-{{ warehouse_id }}" type="number" name="amount" min="0" step="any" required>

@@ -22,6 +22,10 @@ Warehouses are shared by all visitors to the running app and stored **in
 memory only**: restarting the server clears them. This is a local development
 app, not an authenticated or production-ready inventory service.
 
+The interface uses one Flask app in `src/app.py`, with routes registered
+directly on it and a dictionary holding the warehouses. Flask is the only
+runtime dependency; the tests use its built-in test client and `unittest`.
+
 ## Tests and lint
 
 ```sh

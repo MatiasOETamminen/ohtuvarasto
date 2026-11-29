@@ -1,30 +1,15 @@
-from dataclasses import dataclass
 from math import isfinite
 from secrets import token_hex
 
-from flask import Blueprint, Flask, abort, current_app, flash, redirect
+from flask import Flask, abort, flash, redirect
 from flask import render_template, request, url_for
 
 from varasto import Varasto
 
 
-@dataclass
-class Warehouse:
-    product_name: str
-    stock: Varasto
-
-
-web = Blueprint("web", __name__)
-
-
-def create_app(test_config=None):
-    app = Flask(__name__)
-    app.config.from_mapping(SECRET_KEY=token_hex(32))
-    if test_config is not None:
-        app.config.update(test_config)
-    app.extensions["warehouses"] = {}
-    app.register_blueprint(web)
-    return app
+app = Flask(__name__)
+app.config["SECRET_KEY"] = token_hex(32)
+warehouses = {}
 
 
 def nonnegative_number(field, label):
@@ -45,54 +30,49 @@ def warehouse_from_form():
     volume = nonnegative_number("volume", "Initial volume")
     if volume > capacity:
         raise ValueError("Initial volume cannot exceed capacity.")
-    return Warehouse(name, Varasto(capacity, volume))
+    return {"product_name": name, "stock": Varasto(capacity, volume)}
 
 
-def render_index(status=200):
-    return render_template(
-        "index.html", warehouses=current_app.extensions["warehouses"]
-    ), status
+@app.get("/")
+def index(status=200):
+    return render_template("index.html", warehouses=warehouses), status
 
 
-@web.get("/")
-def index():
-    return render_index()
-
-
-@web.post("/warehouses")
+@app.post("/warehouses")
 def create_warehouse():
     try:
         warehouse = warehouse_from_form()
     except ValueError as error:
         flash(str(error), "error")
-        return render_index(400)
-    warehouses = current_app.extensions["warehouses"]
+        return index(400)
     warehouses[len(warehouses) + 1] = warehouse
-    flash(f"Created warehouse for {warehouse.product_name}.", "success")
-    return redirect(url_for("web.index"), code=303)
+    flash(f"Created warehouse for {warehouse['product_name']}.", "success")
+    return redirect(url_for("index"), code=303)
 
 
 def change_stock(warehouse, action, amount):
+    stock = warehouse["stock"]
     if action == "add":
-        previous = warehouse.stock.saldo
-        warehouse.stock.lisaa_varastoon(amount)
-        actual = warehouse.stock.saldo - previous
-        message = f"Added {actual:g} to {warehouse.product_name}."
+        previous = stock.saldo
+        stock.lisaa_varastoon(amount)
+        actual = stock.saldo - previous
+        flash(f"Added {actual:g} to {warehouse['product_name']}.", "success")
     else:
-        actual = warehouse.stock.ota_varastosta(amount)
-        message = f"Removed {actual:g} from {warehouse.product_name}."
-    flash(message, "success")
+        actual = stock.ota_varastosta(amount)
+        flash(
+            f"Removed {actual:g} from {warehouse['product_name']}.", "success"
+        )
 
 
-@web.post("/warehouses/<int:warehouse_id>/<action>")
+@app.post("/warehouses/<int:warehouse_id>/<action>")
 def update_warehouse(warehouse_id, action):
-    warehouse = current_app.extensions["warehouses"].get(warehouse_id)
+    warehouse = warehouses.get(warehouse_id)
     if warehouse is None or action not in ("add", "remove"):
         abort(404)
     try:
         amount = nonnegative_number("amount", "Amount")
     except ValueError as error:
         flash(str(error), "error")
-        return render_index(400)
+        return index(400)
     change_stock(warehouse, action, amount)
-    return redirect(url_for("web.index"), code=303)
+    return redirect(url_for("index"), code=303)
